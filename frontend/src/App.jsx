@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 const API = 'http://127.0.0.1:8000/api';
 
@@ -10,11 +10,37 @@ export default function App() {
   const [detections, setDetections] = useState([]);
   const [rows, setRows] = useState([]);
   const [logs, setLogs] = useState('');
+  const [imageScale, setImageScale] = useState({ x: 1, y: 1 });
+  const imageRef = useRef(null);
 
   const selectedDetections = useMemo(
     () => detections.filter(d => d.page_index === selectedPage?.page_index),
     [detections, selectedPage]
   );
+
+  function updateImageScale() {
+    const img = imageRef.current;
+    if (!img || !selectedPage) return;
+
+    setImageScale({
+      x: img.clientWidth / selectedPage.width_px,
+      y: img.clientHeight / selectedPage.height_px
+    });
+  }
+
+  useEffect(() => {
+    const img = imageRef.current;
+    if (!img) return undefined;
+
+    const observer = new ResizeObserver(updateImageScale);
+    observer.observe(img);
+    window.addEventListener('resize', updateImageScale);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateImageScale);
+    };
+  }, [selectedPage]);
 
   async function createJob() {
     const res = await fetch(`${API}/jobs`, { method: 'POST' });
@@ -92,7 +118,12 @@ export default function App() {
           <h3>Overlay</h3>
           {selectedPage ? (
             <div className="canvas">
-              <img src={`http://127.0.0.1:8000/${selectedPage.image_path.replace(/^.*data\//, 'data/')}`} alt="page" />
+              <img
+                ref={imageRef}
+                src={`http://127.0.0.1:8000/${selectedPage.image_path.replace(/^.*data\//, 'data/')}`}
+                alt="page"
+                onLoad={updateImageScale}
+              />
               {selectedDetections.map((d, i) => {
                 const [x1, y1, x2, y2] = d.bbox;
                 return (
@@ -100,7 +131,13 @@ export default function App() {
                     key={i}
                     className="bbox"
                     title={`${d.class} ${d.confidence.toFixed(2)}`}
-                    style={{ left: x1, top: y1, width: x2 - x1, height: y2 - y1, borderColor: color(d.confidence) }}
+                    style={{
+                      left: x1 * imageScale.x,
+                      top: y1 * imageScale.y,
+                      width: (x2 - x1) * imageScale.x,
+                      height: (y2 - y1) * imageScale.y,
+                      borderColor: color(d.confidence)
+                    }}
                   />
                 );
               })}

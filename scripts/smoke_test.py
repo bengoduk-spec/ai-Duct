@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 
 import fitz
 
-from backend.app.modules.detector import run_detection
-from backend.app.modules.exporter import export_csv
-from backend.app.modules.pdf_converter import convert_pdf_to_images
-from backend.app.modules.takeoff_builder import build_takeoff
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND_ROOT = ROOT / "backend"
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
+
+from app.modules.detector import run_detection
+from app.modules.exporter import export_csv
+from app.modules.pdf_converter import convert_pdf_to_images
+from app.modules.takeoff_builder import build_takeoff
 
 
 def build_sample_pdf(path: Path) -> None:
@@ -20,9 +26,8 @@ def build_sample_pdf(path: Path) -> None:
 
 
 def main() -> None:
-    root = Path(__file__).resolve().parents[1]
     job_id = "smoke"
-    data = root / "backend" / "data"
+    data = BACKEND_ROOT / "data"
 
     upload = data / "uploads" / job_id
     convert_dir = data / "converted" / job_id
